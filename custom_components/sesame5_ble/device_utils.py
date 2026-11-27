@@ -74,7 +74,6 @@ async def async_command_lock_state(
     *,
     target_locked: bool,
     history_name: str = "homeassistant",
-    force: bool = False,
     coordinator: Any | None = None,
 ) -> None:
     """Execute a lock/unlock command.
@@ -90,11 +89,6 @@ async def async_command_lock_state(
 
     command_lock = _get_command_lock(device)
     async with command_lock:
-        current_status = getattr(device, "mech_status", None)
-        current_locked = bool(getattr(current_status, "is_in_lock_range", False))
-        if not force and current_locked == target_locked:
-            return
-
         method_name = "lock" if target_locked else "unlock"
         await async_call_device_method(device, method_name, history_name)
         

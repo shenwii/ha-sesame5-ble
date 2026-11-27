@@ -33,8 +33,7 @@
   - Accurate battery levels for both Lock and Touch devices.
   - Real-time mechanical angle (`°`) position and threshold monitoring.
   - Sesame Touch statistics: registered NFC cards, fingerprints, and passcode counts.
-  - Dedicated Force Lock & Force Unlock action buttons.
-- 🛠️ **Custom Home Assistant Services**: Provides services for forced locking/unlocking and dynamic angle threshold configuration.
+- 🛠️ **Custom Home Assistant Services**: Provides dynamic angle threshold configuration (`sesame5_ble.set_lock_position`).
 - 🌍 **Multi-Language Support**: Complete UI translations for English, Japanese (日本語), Simplified Chinese (简体中文), and Traditional Chinese (繁體中文).
 
 ---
@@ -142,8 +141,6 @@ If the device has never been registered:
 | **Position** | `sensor` | Degrees (`°`) | Current physical angle of the lock turn mechanism. |
 | **Lock Position** | `sensor` | Degrees (`°`) | Calibrated target threshold angle for the locked state. |
 | **Unlock Position** | `sensor` | Degrees (`°`) | Calibrated target threshold angle for the unlocked state. |
-| **Force Lock** | `button` | Button entity | Sends an unconditional lock command (bypassing state checks). |
-| **Force Unlock** | `button` | Button entity | Sends an unconditional unlock command (bypassing state checks). |
 
 ### Sesame Touch / Touch Pro Devices
 
@@ -158,23 +155,7 @@ If the device has never been registered:
 
 ## 🔧 Custom Services
 
-The integration provides custom services registered under the `sesame5_ble` domain:
-
-### `sesame5_ble.lock`
-Forces the Sesame lock into the locked position without pre-checking the current state.
-```yaml
-service: sesame5_ble.lock
-data:
-  entry_id: "your_config_entry_id" # Optional. If omitted, applies to all configured locks.
-```
-
-### `sesame5_ble.unlock`
-Forces the Sesame lock into the unlocked position without pre-checking the current state.
-```yaml
-service: sesame5_ble.unlock
-data:
-  entry_id: "your_config_entry_id" # Optional. If omitted, applies to all configured locks.
-```
+The integration provides a custom service registered under the `sesame5_ble` domain:
 
 ### `sesame5_ble.set_lock_position`
 Dynamically adjusts the physical lock and unlock angle thresholds.
@@ -182,8 +163,8 @@ Dynamically adjusts the physical lock and unlock angle thresholds.
 service: sesame5_ble.set_lock_position
 data:
   entry_id: "your_config_entry_id" # Optional
-  lock_position: 180               # Required (0-100/degrees)
-  unlock_position: 90              # Required (0-100/degrees)
+  lock_position: 180               # Required (degrees)
+  unlock_position: 90              # Required (degrees)
 ```
 
 ---

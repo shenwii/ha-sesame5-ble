@@ -96,7 +96,6 @@ class SesameLockEntity(LockEntity):
             self._coordinator.device,
             target_locked=True,
             history_name=self._history_name,
-            force=False,
             coordinator=self._coordinator,
         )
 
@@ -106,7 +105,6 @@ class SesameLockEntity(LockEntity):
             self._coordinator.device,
             target_locked=False,
             history_name=self._history_name,
-            force=False,
             coordinator=self._coordinator,
         )
 
@@ -116,6 +114,5 @@ class SesameLockEntity(LockEntity):
             self._coordinator.device,
             target_locked=False,
             history_name=self._history_name,
-            force=False,
             coordinator=self._coordinator,
         )

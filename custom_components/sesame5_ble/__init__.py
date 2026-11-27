@@ -24,64 +24,17 @@ PLATFORMS: list[Platform] = [
     Platform.LOCK,
     Platform.SENSOR,
     Platform.BINARY_SENSOR,
-    Platform.BUTTON,
 ]
 
-SERVICE_SCHEMA = vol.Schema({
+SET_LOCK_POSITION_SCHEMA = vol.Schema({
     vol.Optional("entry_id"): str,
-    vol.Optional("lock_position"): int,
-    vol.Optional("unlock_position"): int,
+    vol.Required("lock_position"): cv.positive_int,
+    vol.Required("unlock_position"): cv.positive_int,
 })
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 type SesameConfigEntry = ConfigEntry[SesameCoordinator]
-
-
-async def _async_force_entry_action(hass: HomeAssistant, entry: SesameConfigEntry, *, target_locked: bool) -> None:
-    """Force a single config entry to the requested lock state."""
-    coordinator = entry.runtime_data
-    if coordinator is None:
-        coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-
-    if coordinator is None or coordinator.device_kind() != "lock":
-        return
-
-    device = coordinator.device
-    if device is None:
-        return
-    
-    await async_command_lock_state(
-        device,
-        target_locked=target_locked,
-        history_name="homeassistant",
-        force=True,
-        coordinator=coordinator,
-    )
-
-
-async def _async_force_device_action(hass: HomeAssistant, *, target_locked: bool, entry_id: str | None = None) -> None:
-    """Force the lock into the requested state for the selected Sesame entry.
-
-    A service may target all configured entries or a specific one. Button entities
-    call the per-entry helper directly to avoid the extra list/filter loop.
-    """
-    entries = hass.config_entries.async_entries(DOMAIN)
-    if entry_id is not None:
-        entries = [entry for entry in entries if entry.entry_id == entry_id]
-
-    for entry in entries:
-        await _async_force_entry_action(hass, entry, target_locked=target_locked)
-
-
-async def _async_force_lock_service(hass: HomeAssistant, call) -> None:
-    """Service handler for a forced lock action."""
-    await _async_force_device_action(hass, target_locked=True, entry_id=call.data.get("entry_id"))
-
-
-async def _async_force_unlock_service(hass: HomeAssistant, call) -> None:
-    """Service handler for a forced unlock action."""
-    await _async_force_device_action(hass, target_locked=False, entry_id=call.data.get("entry_id"))
 
 
 async def _async_set_lock_position_service(hass: HomeAssistant, call) -> None:
@@ -121,12 +74,13 @@ async def _async_set_lock_position_service(hass: HomeAssistant, call) -> None:
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Register Sesame services."""
-    if not hass.services.has_service(DOMAIN, "lock"):
-        hass.services.async_register(DOMAIN, "lock", _async_force_lock_service, schema=SERVICE_SCHEMA)
-    if not hass.services.has_service(DOMAIN, "unlock"):
-        hass.services.async_register(DOMAIN, "unlock", _async_force_unlock_service, schema=SERVICE_SCHEMA)
     if not hass.services.has_service(DOMAIN, "set_lock_position"):
-        hass.services.async_register(DOMAIN, "set_lock_position", _async_set_lock_position_service, schema=SERVICE_SCHEMA)
+        hass.services.async_register(
+            DOMAIN,
+            "set_lock_position",
+            _async_set_lock_position_service,
+            schema=SET_LOCK_POSITION_SCHEMA,
+        )
     return True
 
 
