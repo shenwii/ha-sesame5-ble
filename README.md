@@ -18,7 +18,7 @@
   <a href="https://github.com/hacs/default"><img src="https://img.shields.io/badge/HACS-Custom-orange.svg?style=flat-square" alt="HACS Custom"></a>
   <a href="https://github.com/shenwii/ha-sesame5-ble/releases"><img src="https://img.shields.io/github/v/release/shenwii/ha-sesame5-ble?style=flat-square&color=blue" alt="Latest Release"></a>
   <a href="https://www.home-assistant.io"><img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-41BDF5.svg?style=flat-square&logo=home-assistant" alt="Home Assistant 2024.1+"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/shenwii/ha-sesame5-ble?style=flat-square&color=green" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/shenwii/ha-sesame5-ble?style=flat-square&color=green" alt="License: GPL-3.0"></a>
 </p>
 
 ---
@@ -289,7 +289,7 @@ asyncio.run(main())
 
 ## 📄 License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [GNU General Public License v3.0](LICENSE).
 
 ## 🙏 Acknowledgements
 

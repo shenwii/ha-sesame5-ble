@@ -14,8 +14,7 @@
     "iot_class": "local_push",
     "issue_tracker": "https://github.com/shenwii/ha-sesame5-ble/issues",
     "requirements": [
-        "homeassistant>=2024.1.0",
         "gomalock@git+https://github.com/meronepy/gomalock.git@main"
     ],
-    "version": "0.2.0"
+    "version": "0.5.0"
 }
