@@ -8,8 +8,10 @@ from homeassistant.components.lock import LockEntity, LockEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import SesameConfigEntry
+from .coordinator import SesameCoordinator
 from .device_utils import async_command_lock_state
 from .const import DOMAIN
 
@@ -23,19 +25,17 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     if coordinator.data.get("device_kind") != "lock":
         return
-    entity = SesameLockEntity(entry, coordinator)
-    coordinator.async_add_listener(entity.async_write_ha_state)
-    async_add_entities([entity])
+    async_add_entities([SesameLockEntity(entry, coordinator)])
 
 
-class SesameLockEntity(LockEntity):
+class SesameLockEntity(CoordinatorEntity[SesameCoordinator], LockEntity):
     """Representation of a Sesame lock."""
 
     _attr_has_entity_name = True
     _attr_supported_features = LockEntityFeature.OPEN
-    _attr_device_class = "door"
 
-    def __init__(self, entry: ConfigEntry, coordinator: Any) -> None:
+    def __init__(self, entry: ConfigEntry, coordinator: SesameCoordinator) -> None:
+        super().__init__(coordinator)
         self._entry = entry
         self._coordinator = coordinator
         self._attr_unique_id = f"{entry.entry_id}_lock"
@@ -61,8 +61,6 @@ class SesameLockEntity(LockEntity):
             return None
         if "is_locked" in state:
             return bool(state.get("is_locked"))
-        if "locked" in state:
-            return bool(state.get("locked"))
         return None
 
     @property
@@ -77,14 +75,11 @@ class SesameLockEntity(LockEntity):
             "connection_status",
             "connected",
             "logged_in",
-            "battery",
             "battery_voltage",
-            "position",
             "target",
             "is_stop",
             "is_in_lock_range",
             "is_in_unlock_range",
-            "is_background_reconnecting",
         ):
             if key in state:
                 attrs[key] = state[key]

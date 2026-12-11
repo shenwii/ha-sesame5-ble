@@ -136,7 +136,6 @@ If the device has never been registered:
 | Entity | Platform | Type / Unit | Description |
 | :--- | :--- | :--- | :--- |
 | **Sesame Lock** | `lock` | Lock entity | Controls the lock mechanism: **Lock**, **Unlock**, and **Open** (unlatch). |
-| **Lock State** | `binary_sensor` | `BinarySensorDeviceClass.LOCK` | Binary indicator for UI & automations (`on` = Unlocked, `off` = Locked). |
 | **Battery** | `sensor` | Percentage (`%`) | Real-time battery percentage of the lock. |
 | **Position** | `sensor` | Degrees (`°`) | Current physical angle of the lock turn mechanism. |
 | **Lock Position** | `sensor` | Degrees (`°`) | Calibrated target threshold angle for the locked state. |
@@ -209,7 +208,7 @@ action:
 ```
 ┌────────────────────────────────────────────────────────┐
 │                   Home Assistant Core                  │
-│   (Lock Platform / Sensors / Binary Sensors / Buttons) │
+│              (Lock Platform / Sensors)                 │
 └─────────────┬────────────────────────────▲─────────────┘
    Command    │                            │  State Updates
    (Async)    │                            │  (BLE Callbacks)

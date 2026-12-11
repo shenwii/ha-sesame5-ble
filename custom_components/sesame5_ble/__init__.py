@@ -23,7 +23,6 @@ from .const import DOMAIN
 PLATFORMS: list[Platform] = [
     Platform.LOCK,
     Platform.SENSOR,
-    Platform.BINARY_SENSOR,
 ]
 
 SET_LOCK_POSITION_SCHEMA = vol.Schema({

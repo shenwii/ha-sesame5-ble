@@ -6,6 +6,7 @@ import asyncio
 import logging
 from typing import Any
 
+import gomalock
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -14,6 +15,15 @@ LOGGER = logging.getLogger(__name__)
 
 from .device_utils import ensure_device_ready
 from .const import DOMAIN
+
+
+def _safe_attr(obj: Any, attr: str, default: Any = None) -> Any:
+    """Safely read a gomalock property that may raise SesameError before login/scan."""
+    try:
+        return getattr(obj, attr, default)
+    except gomalock.SesameError:
+        return default
+
 
 class SesameCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Coordinate state updates for a Sesame device."""
@@ -26,6 +36,7 @@ class SesameCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ) -> None:
         self.device = device
         self.entry = entry
+        self._reconnect_task: asyncio.Task[None] | None = None
         super().__init__(
             hass,
             LOGGER,
@@ -37,8 +48,13 @@ class SesameCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def device_kind(self) -> str:
         """Return the device category used for state normalization."""
-        model = str(getattr(self.device, "model", self.entry.data.get("model", ""))).lower()
-        if "touch" in model:
+        model = str(self.entry.data.get("model", ""))
+        advertisement_data = _safe_attr(self.device, "advertisement_data")
+        if advertisement_data is not None:
+            product_model = getattr(advertisement_data, "product_model", None)
+            if product_model is not None:
+                model = str(getattr(product_model, "name", product_model))
+        if "touch" in model.lower():
             return "touch"
         return "lock"
 
@@ -60,12 +76,12 @@ class SesameCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         state: dict[str, Any] = {
             "device_kind": self.device_kind(),
             "address": getattr(device, "address", None),
-            "model": getattr(device, "model", None),
+            "model": self.entry.data.get("model"),
             "connected": bool(getattr(device, "is_connected", False)),
             "logged_in": bool(getattr(device, "is_logged_in", False)),
         }
 
-        advertisement_data = getattr(device, "advertisement_data", None)
+        advertisement_data = _safe_attr(device, "advertisement_data")
         if advertisement_data is not None:
             product_model = getattr(advertisement_data, "product_model", None)
             if product_model is not None:
@@ -98,7 +114,6 @@ class SesameCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             is_in_lock_range = not bool(is_in_unlock_range)
 
         state["is_locked"] = bool(is_in_lock_range)
-        state["locked"] = bool(is_in_lock_range)
         state["device_status"] = "locked" if bool(is_in_lock_range) else "unlocked"
         state["position"] = getattr(status_obj, "position", None)
         state["target"] = getattr(status_obj, "target", None)
@@ -108,10 +123,8 @@ class SesameCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         state["battery_voltage"] = getattr(status_obj, "battery_voltage", None)
         state["battery"] = self._coerce_battery(getattr(status_obj, "battery_percentage", None))
         state["battery_critical"] = getattr(status_obj, "is_battery_critical", None)
-        state["_raw_battery"] = getattr(status_obj, "_raw_battery", None)
-        state["_status_flags"] = getattr(status_obj, "_status_flags", None)
 
-        mech_setting = getattr(self.device, "mech_setting", None)
+        mech_setting = _safe_attr(self.device, "mech_setting")
         if mech_setting is not None:
             state["lock_position"] = getattr(mech_setting, "lock_position", None)
             state["unlock_position"] = getattr(mech_setting, "unlock_position", None)
@@ -125,7 +138,7 @@ class SesameCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not state:
             return {"device_kind": self.device_kind()}
 
-        mech_status = getattr(self.device, "mech_status", None)
+        mech_status = _safe_attr(self.device, "mech_status")
         if mech_status is None:
             state["device_status"] = "not_logged_in"
             return state
@@ -155,19 +168,22 @@ class SesameCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return _wrapper
 
     def _make_disconnect_wrapper(self):
-        """Wrap the original callback so HA updates are triggered without dropping the library callback."""
+        """Wrap the disconnect callback to trigger background reconnection."""
         async def _async_reconnect_until_success(device, secret_key):
             while True:
                 try:
                     await ensure_device_ready(device, secret_key)
                     break
+                except asyncio.CancelledError:
+                    raise
                 except Exception as err:
                     LOGGER.warning("Failed to reconnect to Sesame device %s: %s", device, err)
                     await asyncio.sleep(5)
 
-        def _wrapper(device_obj: Any | None) -> None:
-
-            self.hass.async_create_task(
+        def _wrapper(device_obj: Any | None = None) -> None:
+            if self._reconnect_task is not None and not self._reconnect_task.done():
+                return
+            self._reconnect_task = self.hass.async_create_task(
                 _async_reconnect_until_success(self.device, self.entry.data.get("secret_key"))
             )
 
@@ -193,10 +209,18 @@ class SesameCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return self._normalize_state()
 
     async def shutdown(self) -> None:
-        """Close any active BLE resources."""
-        close_method = getattr(self.device, "close", None)
-        if close_method is not None:
+        """Cancel reconnection tasks and close any active BLE resources."""
+        if self._reconnect_task is not None and not self._reconnect_task.done():
+            self._reconnect_task.cancel()
             try:
-                await close_method()
+                await self._reconnect_task
+            except asyncio.CancelledError:
+                pass
+        self._reconnect_task = None
+
+        disconnect_method = getattr(self.device, "disconnect", None) or getattr(self.device, "close", None)
+        if disconnect_method is not None:
+            try:
+                await disconnect_method()
             except Exception:  # pragma: no cover
-                LOGGER.debug("Failed to close Sesame device %s", self.device)
+                LOGGER.debug("Failed to disconnect Sesame device %s", self.device)

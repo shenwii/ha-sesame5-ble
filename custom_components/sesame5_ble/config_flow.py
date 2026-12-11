@@ -59,7 +59,10 @@ class Sesame5BleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return await self.async_step_secret_key()
             return await self.async_step_register_confirm()
 
-        discovered = await gomalock.SesameScanner.discover(timeout=10)
+        try:
+            discovered = await gomalock.SesameScanner.discover(timeout=10)
+        except Exception:
+            return self.async_abort(reason="no_devices_found")
         if not discovered:
             return self.async_abort(reason="no_devices_found")
 
@@ -109,6 +112,9 @@ class Sesame5BleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if not user_input.get("register", False):
                 return self.async_abort(reason="not_registered")
 
+            await self.async_set_unique_id(self._selected_device["uuid"])
+            self._abort_if_unique_id_configured()
+
             address = self._selected_device["address"]
             model = self._selected_device["model"]
             device_cls = _device_factory(model)
@@ -125,8 +131,6 @@ class Sesame5BleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 "uuid": self._selected_device["uuid"],
                 "secret_key": secret_key,
             }
-            await self.async_set_unique_id(data["uuid"])
-            self._abort_if_unique_id_configured()
             return self.async_create_entry(title=f"{model} {address}", data=data)
 
         return self.async_show_form(
