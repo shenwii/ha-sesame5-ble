@@ -1,7 +1,7 @@
 # ha-sesame5-ble
 
 <p align="center">
-  <img src="custom_components/sesame5_ble/brand/logo.svg" alt="Sesame 5 BLE バナー" width="480">
+  <img src="assets/logo.svg" alt="Sesame 5 BLE バナー" width="480">
 </p>
 
 <p align="center">
